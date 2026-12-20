@@ -1075,7 +1075,7 @@ function updateUI(){
   var hint = "";
   if (mode==="practice"){
     hint = practiceNeedPlace() ? "拖动母球放到任意位置，点「放球」确认"
-      : "拖动瞄准 · 右侧滚轮调角度 · 左侧拉杆蓄力，松手出杆";
+      : "点球自动瞄准 · 右侧滚轮微调 · 左侧拉杆蓄力，松手出杆";
   } else if (state){
     if (state.phase==="waiting") hint = "把链接和房间码发给朋友，他加入后你先开球";
     else if (state.phase==="finished") hint = state.winner===mySeat ? "你赢了这一局 🎉" : "这一局输了，再来一局扳回来";
@@ -1083,7 +1083,7 @@ function updateUI(){
     else if (placingMode()) hint = state.placeZone==="head"
       ? "开球：拖动母球在开球区选位置，点「放球」确认"
       : "自由球：拖动母球放到任意位置，点「放球」确认";
-    else if (myTurn()) hint = "轮到你：右侧滚轮调角度，左侧拉杆蓄力，松手出杆";
+    else if (myTurn()) hint = "轮到你：点球自动瞄准，右侧滚轮微调，左侧拉杆出杆";
     else hint = online[1-mySeat]
       ? "等待 " + names[1-mySeat] + " 击球，能看到他的球杆"
       : names[1-mySeat] + " 断线了，等他用同一房间码重新加入";
@@ -1543,14 +1543,30 @@ function setPlacingFromPoint(p){
   updateUI();
   scheduleAimSync();
 }
+/* tap an object ball to auto-aim straight at it; roller then trims the cut angle */
+function tapBallAim(p){
+  var balls = mode==="practice" ? (practice ? practice.balls : []) : (state ? state.balls : []);
+  var cp = cuePos(), hit = null, best = 58;
+  balls.forEach(function(b){
+    if (b.id===0 || !b.active) return;
+    var d = Math.hypot(b.x-p.x, b.y-p.y);
+    if (d < best){ best = d; hit = b; }
+  });
+  if (!hit) return false;
+  angle = Math.atan2(hit.y-cp.y, hit.x-cp.x);
+  updateAngleUI(); render(); scheduleAimSync();
+  return true;
+}
 canvas.addEventListener("pointerdown", function(e){
   ensureAudio();
   if (!canAim()) return;
-  canvas.setPointerCapture(e.pointerId);
+  try { canvas.setPointerCapture(e.pointerId); } catch(err) {}
   var p = toTable(e);
   if (placingMode()){
     drag = { kind:"place" };
     setPlacingFromPoint(p);
+  } else if (tapBallAim(p)) {
+    drag = { kind:"ball" };
   } else {
     var cp = cuePos();
     drag = { kind:"aim", startPointer:Math.atan2(p.y-cp.y, p.x-cp.x), startAngle:angle };
@@ -1567,7 +1583,9 @@ canvas.addEventListener("pointermove", function(e){
     }
     return;
   }
-  if (drag.kind === "place"){
+  if (drag.kind === "ball"){
+    return;
+  } else if (drag.kind === "place"){
     setPlacingFromPoint(p);
   } else {
     var cp2 = cuePos();
@@ -1592,7 +1610,7 @@ var angleTrack = $("angleTrack");
 angleTrack.addEventListener("pointerdown", function(e){
   ensureAudio();
   if (!canAim() || placingMode()) return;
-  angleTrack.setPointerCapture(e.pointerId);
+  try { angleTrack.setPointerCapture(e.pointerId); } catch(err) {}
   angleDrag = { x:e.clientX, y:e.clientY };
   e.preventDefault();
 });
@@ -1616,7 +1634,7 @@ var powerTrack = $("powerTrack");
 powerTrack.addEventListener("pointerdown", function(e){
   ensureAudio();
   if (!canAim()) return;
-  powerTrack.setPointerCapture(e.pointerId);
+  try { powerTrack.setPointerCapture(e.pointerId); } catch(err) {}
   powerDrag = { startX:e.clientX, startY:e.clientY, prevPower:power, moved:0 };
   setPower(0);
   e.preventDefault();
@@ -1661,7 +1679,7 @@ function applySpin(e){
 var spinDragging = false;
 $("spinBall").addEventListener("pointerdown", function(e){
   spinDragging = true;
-  $("spinBall").setPointerCapture(e.pointerId);
+  try { $("spinBall").setPointerCapture(e.pointerId); } catch(err) {}
   applySpin(e);
 });
 $("spinBall").addEventListener("pointermove", function(e){ if (spinDragging) applySpin(e); });
