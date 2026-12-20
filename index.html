@@ -581,18 +581,31 @@ function roundRect(ctx,x,y,w,h,r){
   ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r);
   ctx.closePath();
 }
+var ballRoll = {}; /* id -> {dist,dx,dy}: cumulative roll so patterns turn as balls move */
 function drawBall(ctx,id,x,y,scale){
   var r = BALL_R*scale; if (r<=0.5) return;
   var group = ballGroup(id);
+  var roll = ballRoll[id];
+  var phase = roll ? roll.dist / BALL_R : 0;
+  var rdx = roll ? roll.dx : 1, rdy = roll ? roll.dy : 0;
+  var off = Math.sin(phase), facing = Math.cos(phase);
   ctx.save();
   ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.clip();
   if (id===0){
     ctx.fillStyle = "#f7f4ec"; ctx.fillRect(x-r,y-r,r*2,r*2);
     ctx.fillStyle = "#d92b2b";
-    ctx.beginPath(); ctx.arc(x+r*0.35,y-r*0.2,r*0.14,0,Math.PI*2); ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x+rdx*off*r*0.62-rdy*r*0.18, y+rdy*off*r*0.62+rdx*r*0.18,
+      r*0.14*(0.45+0.55*Math.abs(facing)), 0, Math.PI*2);
+    ctx.fill();
   } else if (group==="stripe"){
     ctx.fillStyle = "#f7f4ec"; ctx.fillRect(x-r,y-r,r*2,r*2);
-    ctx.fillStyle = BALL_COLORS[id]||"#888"; ctx.fillRect(x-r,y-r*0.58,r*2,r*1.16);
+    ctx.save();
+    ctx.translate(x+rdx*off*r*0.45, y+rdy*off*r*0.45);
+    ctx.rotate(Math.atan2(rdy,rdx) + Math.PI/2 + phase*0.22);
+    ctx.fillStyle = BALL_COLORS[id]||"#888";
+    ctx.fillRect(-r*1.4, -r*0.58*(0.55+0.45*Math.abs(facing)), r*2.8, r*1.16*(0.55+0.45*Math.abs(facing)));
+    ctx.restore();
   } else {
     ctx.fillStyle = BALL_COLORS[id]||"#888"; ctx.fillRect(x-r,y-r,r*2,r*2);
   }
@@ -602,13 +615,17 @@ function drawBall(ctx,id,x,y,scale){
   shade.addColorStop(1,"rgba(0,0,0,0.38)");
   ctx.fillStyle = shade; ctx.fillRect(x-r,y-r,r*2,r*2);
   ctx.restore();
-  if (id!==0 && scale>0.55){
+  if (id!==0 && scale>0.55 && facing > -0.25){
+    var bx = x+rdx*off*r*0.58, by = y+rdy*off*r*0.58;
+    var br = r*0.52*(0.4+0.6*Math.max(0,facing));
     ctx.fillStyle = "#fbf9f2";
-    ctx.beginPath(); ctx.arc(x,y,r*0.52,0,Math.PI*2); ctx.fill();
-    ctx.fillStyle = "#1c1c1e";
-    ctx.font = "700 "+Math.round(r*0.72)+"px system-ui, sans-serif";
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(String(id), x, y+r*0.04);
+    ctx.beginPath(); ctx.arc(bx,by,br,0,Math.PI*2); ctx.fill();
+    if (facing > 0.25){
+      ctx.fillStyle = "#1c1c1e";
+      ctx.font = "700 "+Math.round(br*1.35)+"px system-ui, sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(String(id), bx, by+br*0.08);
+    }
   }
   ctx.strokeStyle = "rgba(0,0,0,0.25)"; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.arc(x,y,r-0.5,0,Math.PI*2); ctx.stroke();
@@ -632,7 +649,7 @@ function drawAimGuide(ctx, balls, aim){
   if (dy<-0.0001) cushionT = Math.min(cushionT,(BALL_R-cy)/dy);
   var alpha = aim.faint ? 0.45 : 0.9;
   ctx.save();
-  ctx.strokeStyle = "rgba(125,211,252,"+alpha+")"; ctx.lineWidth = 2.5; ctx.setLineDash([9,8]);
+  ctx.strokeStyle = "rgba(255,255,255,"+alpha+")"; ctx.lineWidth = 2.5; ctx.setLineDash([]);
   if (target && bestT<cushionT){
     var gx = cx+dx*bestT, gy = cy+dy*bestT;
     ctx.beginPath(); ctx.moveTo(cx+dx*(BALL_R+3),cy+dy*(BALL_R+3)); ctx.lineTo(gx,gy); ctx.stroke();
@@ -642,7 +659,7 @@ function drawAimGuide(ctx, balls, aim){
     var tx = target.x-gx, ty = target.y-gy, tl = Math.hypot(tx,ty)||1;
     ctx.strokeStyle = "rgba(246,201,14,"+alpha+")"; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(target.x,target.y);
-    ctx.lineTo(target.x+(tx/tl)*64, target.y+(ty/tl)*64); ctx.stroke();
+    ctx.lineTo(target.x+(tx/tl)*92, target.y+(ty/tl)*92); ctx.stroke();
     var dot = dx*(tx/tl)+dy*(ty/tl);
     var defX = dx-dot*(tx/tl), defY = dy-dot*(ty/tl), defL = Math.hypot(defX,defY);
     if (defL>0.12){
@@ -655,7 +672,7 @@ function drawAimGuide(ctx, balls, aim){
     var ex = cx+dx*cushionT, ey = cy+dy*cushionT;
     ctx.beginPath(); ctx.moveTo(cx+dx*(BALL_R+3),cy+dy*(BALL_R+3)); ctx.lineTo(ex,ey); ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = "rgba(125,211,252,"+alpha+")";
+    ctx.fillStyle = "rgba(255,255,255,"+alpha+")";
     ctx.beginPath(); ctx.arc(ex,ey,4,0,Math.PI*2); ctx.fill();
   }
   ctx.restore();
@@ -821,9 +838,9 @@ function playShot(sim, fromBalls, aim, onDone){
     return b.id===0 ? { id:0, x:aim.cueX, y:aim.cueY, active:true } : b;
   });
   var strikeMs = 150;
-  var timeScale = sim.duration > 3.5 ? 1.35 : 1.08;
+  var timeScale = sim.duration > 4 ? 1.22 : 1.0;
   var start = performance.now(), eventIdx = 0;
-  var shrinkStart = {}, prevActive = {};
+  var shrinkStart = {}, prevActive = {}, prevPos = {};
   startBalls.forEach(function(b){ prevActive[b.id] = b.active; });
   var done = false, rafId = 0, intervalId = 0, watchdogId = 0;
   animating = true;
@@ -855,12 +872,26 @@ function playShot(sim, fromBalls, aim, onDone){
       playSound(sim.events[eventIdx].type, sim.events[eventIdx].intensity);
       eventIdx++;
     }
-    var frameIdx = Math.min(sim.frames.length-1, Math.floor(simT*60));
+    var framePos = Math.min(sim.frames.length-1, simT*60);
+    var frameIdx = Math.floor(framePos);
+    var frac = framePos - frameIdx;
     var raw = sim.frames[frameIdx];
+    var rawNext = sim.frames[Math.min(sim.frames.length-1, frameIdx+1)];
     if (!raw){ finish(); return; }
     var balls = [], shrink = {};
     for (var id=0; id<16; id++){
-      var x = raw[id*3], y = raw[id*3+1], active = raw[id*3+2] > 0.5;
+      var x = raw[id*3] + (rawNext[id*3]-raw[id*3])*frac;
+      var y = raw[id*3+1] + (rawNext[id*3+1]-raw[id*3+1])*frac;
+      var active = raw[id*3+2] > 0.5;
+      var prev = prevPos[id];
+      if (prev && active){
+        var mdx = x-prev.x, mdy = y-prev.y, md = Math.hypot(mdx,mdy);
+        if (md > 0.01 && md < 60){
+          var rl = ballRoll[id] || (ballRoll[id] = { dist:0, dx:1, dy:0 });
+          rl.dist += md; rl.dx = mdx/md; rl.dy = mdy/md;
+        }
+      }
+      prevPos[id] = { x:x, y:y };
       if (prevActive[id] && !active && shrinkStart[id]===undefined) shrinkStart[id] = simT;
       if (shrinkStart[id]!==undefined){
         var scale = Math.max(0, 1 - (simT - shrinkStart[id])/0.16);
@@ -1552,7 +1583,7 @@ canvas.addEventListener("pointercancel", endDrag);
 /* right-side angle roller: drag / scroll up-down to rotate the aim */
 function rollAngle(deltaPx){
   if (!canAim() || placingMode()) return;
-  angle += deltaPx * 0.0016;
+  angle += deltaPx * 0.00045;
   angleTickOffset += deltaPx;
   updateAngleUI(); render(); scheduleAimSync();
 }
@@ -1586,7 +1617,8 @@ powerTrack.addEventListener("pointerdown", function(e){
   ensureAudio();
   if (!canAim()) return;
   powerTrack.setPointerCapture(e.pointerId);
-  powerDrag = { startX:e.clientX, startY:e.clientY, startPower:power, moved:0 };
+  powerDrag = { startX:e.clientX, startY:e.clientY, prevPower:power, moved:0 };
+  setPower(0);
   e.preventDefault();
 });
 powerTrack.addEventListener("pointermove", function(e){
@@ -1594,18 +1626,18 @@ powerTrack.addEventListener("pointermove", function(e){
   var dy = rotated() ? -(e.clientX - powerDrag.startX) : (e.clientY - powerDrag.startY);
   powerDrag.moved = Math.max(powerDrag.moved, dy);
   var trackH = powerTrack.clientHeight || 200;
-  /* 下拉蓄力：向下拉满一整条 = +100 力度；上推减小 */
-  setPower(powerDrag.startPower + (dy / trackH) * 100);
+  /* 拉杆蓄力：下拉距离就是力度，往回推减小，拉满约七成条长 = 满力 */
+  setPower((dy / (trackH * 0.72)) * 100);
 });
 function endPowerDrag(){
   if (!powerDrag) return;
   var d = powerDrag; powerDrag = null;
-  /* 松手出杆：下拉过一段且力度够；放球阶段松手不出杆 */
-  if (d.moved > 16 && power >= 8 && canShoot()) shoot();
-  else updateUI();
+  /* 松手出杆；拉得太少视为取消，恢复原力度。放球阶段松手不出杆 */
+  if (power >= 8 && canShoot()) shoot();
+  else { setPower(d.prevPower, false); updateUI(); }
 }
 powerTrack.addEventListener("pointerup", endPowerDrag);
-powerTrack.addEventListener("pointercancel", function(){ powerDrag = null; updateUI(); });
+powerTrack.addEventListener("pointercancel", function(){ if (powerDrag) setPower(powerDrag.prevPower, false); powerDrag = null; updateUI(); });
 
 /* spin pad */
 $("spinBtn").addEventListener("click", function(){
