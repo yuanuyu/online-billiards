@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="dark">
+<meta http-equiv="Cache-Control" content="no-cache">
 <link rel="icon" href="data:,">
 <title>可分享联机桌球</title>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -133,7 +134,9 @@
   }
   .overlay {
     position: absolute; inset: 0; display: none; align-items: center; justify-content: center; z-index: 6; padding: 12px;
+    pointer-events: none;
   }
+  .overlay .card { pointer-events: auto; }
   .overlay.on { display: flex; }
   .overlay .card {
     background: rgba(14,26,19,.95); border: 1px solid #d9b45b; border-radius: 20px;
@@ -581,7 +584,7 @@ function roundRect(ctx,x,y,w,h,r){
   ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r);
   ctx.closePath();
 }
-var ballRoll = {}; /* id -> {dist,dx,dy}: cumulative roll so patterns turn as balls move */
+var ballRoll = {}; var selectedBall = null; /* id -> {dist,dx,dy}: cumulative roll so patterns turn as balls move */
 function drawBall(ctx,id,x,y,scale){
   var r = BALL_R*scale; if (r<=0.5) return;
   var group = ballGroup(id);
@@ -751,6 +754,16 @@ function drawTable(ctx, opts){
     ctx.lineWidth = 2.5; ctx.setLineDash([6,5]);
     ctx.beginPath(); ctx.arc(opts.placing.x,opts.placing.y,BALL_R+5,0,Math.PI*2); ctx.stroke();
     ctx.setLineDash([]);
+  }
+  if (opts.selected){
+    var sb = null;
+    opts.balls.forEach(function(b){ if (b.id===opts.selected && b.active) sb = b; });
+    if (sb){
+      ctx.strokeStyle = "#f5c542"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(sb.x,sb.y,BALL_R+6,0,Math.PI*2); ctx.stroke();
+      ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(sb.x,sb.y,BALL_R+10,0,Math.PI*2); ctx.stroke();
+    }
   }
   if (opts.aim) drawCueStick(ctx, opts.aim);
   ctx.restore();
@@ -980,7 +993,7 @@ function currentDisplay(){
     var balls = practice.balls;
     if (practice.placingPos && practice.placed)
       balls = balls.map(function(b){ return b.id===0 ? {id:0,x:cp.x,y:cp.y,active:true} : b; });
-    return { balls:balls, shrink:{},
+    return { balls:balls, shrink:{}, selected:selectedBall,
       aim: practiceNeedPlace() ? null : { angle:angle, power:power, cueX:cp.x, cueY:cp.y, strike:null, faint:false },
       placing: practiceNeedPlace()
         ? { x:practice.placingPos.x, y:practice.placingPos.y, valid:placingValidNow(), zone:"any" } : null };
@@ -999,7 +1012,7 @@ function currentDisplay(){
     if (oppAim.placing) placing = { x:oppAim.cueX, y:oppAim.cueY, valid:true, zone:null };
     else aim = { angle:oppAim.angle, power:oppAim.power, cueX:oppAim.cueX, cueY:oppAim.cueY, strike:null, faint:true };
   }
-  return { balls:balls2, shrink:{}, aim:aim, placing:placing };
+  return { balls:balls2, shrink:{}, aim:aim, placing:placing, selected:selectedBall };
 }
 function render(){
   if (mode==="lobby") return;
@@ -1416,6 +1429,7 @@ function checkRematch(){
 /* ================= game actions ================= */
 function shoot(){
   if (!canShoot()) return;
+  selectedBall = null;
   ensureAudio();
   $("spinPop").className = "spinpop";
   var cp = cuePos();
@@ -1479,7 +1493,7 @@ function startPractice(fromWaiting){
   mode = "practice";
   practiceFromWaiting = !!fromWaiting;
   practice = { balls:rackBalls(), shots:0,
-    message:"开球！右侧滚轮调角度，左侧拉杆蓄力、松手出杆",
+    message:"开球！点球自动瞄准，右侧滚轮微调，左侧拉杆出杆",
     placingPos:null, placed:false };
   angle = 0; setPower(80, false); spin = {x:0,y:0}; updateSpinUI();
   showScreen("game");
@@ -1546,30 +1560,38 @@ function setPlacingFromPoint(p){
 /* tap an object ball to auto-aim straight at it; roller then trims the cut angle */
 function tapBallAim(p){
   var balls = mode==="practice" ? (practice ? practice.balls : []) : (state ? state.balls : []);
-  var cp = cuePos(), hit = null, best = 58;
+  var cp = cuePos(), hit = null, best = 86;
   balls.forEach(function(b){
     if (b.id===0 || !b.active) return;
     var d = Math.hypot(b.x-p.x, b.y-p.y);
     if (d < best){ best = d; hit = b; }
   });
   if (!hit) return false;
+  if (placingMode()){
+    if (!placingValidNow()) return false;
+    confirmPlacement();
+    cp = cuePos();
+  }
+  selectedBall = hit.id;
   angle = Math.atan2(hit.y-cp.y, hit.x-cp.x);
   updateAngleUI(); render(); scheduleAimSync();
   return true;
 }
 canvas.addEventListener("pointerdown", function(e){
   ensureAudio();
-  if (!canAim()) return;
+  if (animating) return;
   try { canvas.setPointerCapture(e.pointerId); } catch(err) {}
   var p = toTable(e);
-  if (placingMode()){
+  if (tapBallAim(p)) {
+    drag = { kind:"ball" };
+  } else if (!canAim()) {
+    return;
+  } else if (placingMode()){
     drag = { kind:"place" };
     setPlacingFromPoint(p);
-  } else if (tapBallAim(p)) {
-    drag = { kind:"ball" };
   } else {
     var cp = cuePos();
-    drag = { kind:"aim", startPointer:Math.atan2(p.y-cp.y, p.x-cp.x), startAngle:angle };
+    drag = { kind:"aim", startX:p.x, startY:p.y, startPointer:Math.atan2(p.y-cp.y, p.x-cp.x), startAngle:angle };
   }
 });
 canvas.addEventListener("pointermove", function(e){
@@ -1590,11 +1612,18 @@ canvas.addEventListener("pointermove", function(e){
   } else {
     var cp2 = cuePos();
     var now = Math.atan2(p.y-cp2.y, p.x-cp2.x);
+    selectedBall = null;
     angle = drag.startAngle + normAngle(now - drag.startPointer);
     updateAngleUI(); render(); scheduleAimSync();
   }
 });
-function endDrag(){ drag = null; }
+function endDrag(e){
+  if (drag && drag.kind==="aim" && e && e.clientX!==undefined){
+    var p = toTable(e);
+    if (Math.hypot(p.x-drag.startX, p.y-drag.startY) < 22) tapBallAim(p);
+  }
+  drag = null;
+}
 canvas.addEventListener("pointerup", endDrag);
 canvas.addEventListener("pointercancel", endDrag);
 
