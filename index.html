@@ -12,7 +12,7 @@
   html, body { margin: 0; height: 100%; }
   body {
     font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-    background: #0b1410;
+    background: #1b1b4d;
     color: #eef3ee;
     overflow: hidden;
     padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
@@ -88,11 +88,11 @@
   .how b { color: #c9d8cb; }
 
   /* ---------- game (landscape) ---------- */
-  #game { flex-direction: column; background: radial-gradient(120% 140% at 50% 0%, #173324 0%, #0b1410 62%); }
+  #game { flex-direction: column; background: radial-gradient(120% 140% at 50% 0%, #2b2b6e 0%, #17173f 62%); }
   .topbar { display: flex; align-items: stretch; gap: 8px; padding: 8px 10px 2px; }
   .chip {
-    flex: 1; min-width: 0; border-radius: 14px; border: 1px solid #24402f;
-    background: rgba(18,32,25,.88); padding: 5px 10px 6px; opacity: .82;
+    flex: 1; min-width: 0; border-radius: 14px; border: 1px solid #4a4a9e;
+    background: rgba(24,24,74,.92); padding: 5px 10px 6px; opacity: .85;
   }
   .chip.turn { opacity: 1; border-color: #d9b45b; box-shadow: 0 0 0 1px #d9b45b, 0 6px 18px rgba(0,0,0,.4); }
   .chip .row1 { display: flex; align-items: center; gap: 6px; }
@@ -158,20 +158,39 @@
   }
   .bottombar button.danger { border-color: #e05545; color: #ff8a7a; font-weight: 700; }
 
-  /* right rail: vertical power bar (Tencent style) */
+  /* left rail: cue power pull; right rail: angle roller (Tencent style) */
   .rail {
-    flex: none; width: 86px; display: flex; flex-direction: column; align-items: center;
-    gap: 8px; padding: 4px 8px 10px 2px;
+    flex: none; width: 80px; display: flex; flex-direction: column; align-items: center;
+    gap: 8px; padding: 4px 4px 10px;
   }
+  .anglewrap { flex: 1; min-height: 90px; display: flex; flex-direction: column; align-items: center; gap: 5px; width: 100%; }
+  .anglewrap .alabel { font-size: 11px; color: #b9b9e8; letter-spacing: .2em; }
+  .anglewrap .aval { font-size: 15px; font-weight: 800; color: #f0d48a; font-variant-numeric: tabular-nums; }
+  .angletrack {
+    position: relative; flex: 1; width: 42px; min-height: 80px; border-radius: 21px;
+    background: linear-gradient(90deg, #55556e, #c9c9d6 28%, #f2f2f7 50%, #c9c9d6 72%, #55556e);
+    border: 1px solid #3a3a5e; box-shadow: inset 0 2px 10px rgba(0,0,0,.55), 0 4px 14px rgba(0,0,0,.4);
+    touch-action: none; overflow: hidden; cursor: ns-resize;
+  }
+  .angletrack .aticks {
+    position: absolute; left: 6px; right: 6px; top: -40px; bottom: -40px;
+    background: repeating-linear-gradient(180deg, rgba(30,30,60,.75) 0 2px, transparent 2px 14px);
+  }
+  .angletrack .apointer {
+    position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+    width: 0; height: 0; border-top: 7px solid transparent; border-bottom: 7px solid transparent;
+    border-left: 11px solid #f5c542; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6));
+  }
+  .angletrack.disabled { opacity: .45; }
   .rail .iconbtn {
-    width: 44px; height: 44px; border-radius: 50%; border: 1px solid #2c4a37;
-    background: rgba(18,32,25,.9); color: #eef3ee; font-size: 17px; flex: none;
+    width: 44px; height: 44px; border-radius: 50%; border: 1px solid #4a4a9e;
+    background: rgba(24,24,74,.92); color: #eef3ee; font-size: 17px; flex: none;
     display: flex; align-items: center; justify-content: center; position: relative;
   }
   .spin-dot { position: relative; width: 24px; height: 24px; border-radius: 50%; background: #f7f4ec; box-shadow: inset 0 -3px 6px rgba(0,0,0,.3); }
   .spin-dot i { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: #d92b2b; left: 8px; top: 8px; }
   .powerwrap { flex: 1; min-height: 90px; display: flex; flex-direction: column; align-items: center; gap: 5px; width: 100%; }
-  .powerwrap .plabel { font-size: 11px; color: #a9bcae; letter-spacing: .2em; }
+  .powerwrap .plabel { font-size: 11px; color: #b9b9e8; letter-spacing: .2em; }
   .powerwrap .pval { font-size: 15px; font-weight: 800; color: #f0d48a; font-variant-numeric: tabular-nums; }
   .powertrack {
     position: relative; flex: 1; width: 40px; min-height: 80px; border-radius: 20px;
@@ -203,7 +222,7 @@
 
   /* spin pad popover */
   .spinpop {
-    position: absolute; right: 96px; bottom: 86px; z-index: 20; display: none;
+    position: absolute; right: 88px; bottom: 86px; z-index: 20; display: none;
     background: #122019; border: 1px solid #3a5a44; border-radius: 18px; padding: 14px;
     box-shadow: 0 20px 44px rgba(0,0,0,.55); text-align: center;
   }
@@ -266,13 +285,21 @@
     </div>
     <div class="msg" id="msgLine" role="status"></div>
     <div class="mainrow">
+      <div class="rail">
+        <div class="powerwrap">
+          <span class="plabel">力度</span>
+          <span class="pval" id="powerVal">55%</span>
+          <div class="powertrack" id="powerTrack" role="slider" aria-label="击球力度，左侧上下拉动调节，松手出杆" aria-valuemin="0" aria-valuemax="100" aria-valuenow="55">
+            <div class="fill" id="powerFill"></div>
+            <div class="ticks"></div>
+            <div class="handle" id="powerHandle">↕</div>
+          </div>
+        </div>
+        <button class="shootbtn" id="shootBtn" type="button">击球</button>
+      </div>
       <div class="tablecol">
         <div class="tablewrap" id="tableWrap">
           <canvas id="tableCanvas" aria-label="台球桌"></canvas>
-          <div class="fineaim">
-            <button id="fineL" type="button" aria-label="瞄准微调向左">⟲</button>
-            <button id="fineR" type="button" aria-label="瞄准微调向右">⟳</button>
-          </div>
           <div class="overlay" id="waitOverlay">
             <div class="card">
               <p>房间码</p>
@@ -308,16 +335,14 @@
           <span class="spin-dot"><i id="spinDot"></i></span>
         </button>
         <button class="iconbtn" id="soundBtn" type="button" aria-label="音效开关">🔊</button>
-        <div class="powerwrap">
-          <span class="plabel">力度</span>
-          <span class="pval" id="powerVal">55%</span>
-          <div class="powertrack" id="powerTrack" role="slider" aria-label="击球力度，上下拉动调节，松手出杆" aria-valuemin="0" aria-valuemax="100" aria-valuenow="55">
-            <div class="fill" id="powerFill"></div>
-            <div class="ticks"></div>
-            <div class="handle" id="powerHandle">↕</div>
+        <div class="anglewrap">
+          <span class="alabel">角度</span>
+          <span class="aval" id="angleVal">0°</span>
+          <div class="angletrack" id="angleTrack" role="slider" aria-label="瞄准角度，右侧滚轮上下滚动调节" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0">
+            <div class="aticks" id="angleTicks"></div>
+            <div class="apointer"></div>
           </div>
         </div>
-        <button class="shootbtn" id="shootBtn" type="button">击球</button>
       </div>
     </div>
     <div class="spinpop" id="spinPop">
@@ -662,14 +687,14 @@ function drawCueStick(ctx, aim){
 function drawTable(ctx, opts){
   ctx.clearRect(0,0,VIEW_W,VIEW_H);
   var wood = ctx.createLinearGradient(0,0,VIEW_W,VIEW_H);
-  wood.addColorStop(0,"#5a3620"); wood.addColorStop(0.5,"#3d2415"); wood.addColorStop(1,"#2c180d");
+  wood.addColorStop(0,"#c07a30"); wood.addColorStop(0.5,"#9c5c20"); wood.addColorStop(1,"#7a4515");
   ctx.fillStyle = wood; roundRect(ctx,2,2,VIEW_W-4,VIEW_H-4,34); ctx.fill();
   ctx.strokeStyle = "rgba(201,162,39,0.55)"; ctx.lineWidth = 2; ctx.stroke();
   var cushion = ctx.createLinearGradient(0,0,0,VIEW_H);
-  cushion.addColorStop(0,"#0d4d2a"); cushion.addColorStop(0.5,"#116636"); cushion.addColorStop(1,"#0d4d2a");
+  cushion.addColorStop(0,"#1d7a44"); cushion.addColorStop(0.5,"#259a55"); cushion.addColorStop(1,"#1d7a44");
   ctx.fillStyle = cushion; roundRect(ctx,MARGIN-26,MARGIN-26,TABLE_W+52,TABLE_H+52,22); ctx.fill();
   var felt = ctx.createRadialGradient(MARGIN+TABLE_W/2,MARGIN+TABLE_H/2,80,MARGIN+TABLE_W/2,MARGIN+TABLE_H/2,TABLE_W*0.62);
-  felt.addColorStop(0,"#1a7a44"); felt.addColorStop(0.65,"#146636"); felt.addColorStop(1,"#0f552c");
+  felt.addColorStop(0,"#3cbc72"); felt.addColorStop(0.65,"#2ea862"); felt.addColorStop(1,"#258a50");
   ctx.fillStyle = felt; ctx.fillRect(MARGIN,MARGIN,TABLE_W,TABLE_H);
   ctx.save(); ctx.translate(MARGIN,MARGIN);
   ctx.strokeStyle = "rgba(255,255,255,0.14)"; ctx.lineWidth = 2;
@@ -1019,7 +1044,7 @@ function updateUI(){
   var hint = "";
   if (mode==="practice"){
     hint = practiceNeedPlace() ? "拖动母球放到任意位置，点「放球」确认"
-      : "在桌上拖动瞄准 · 右侧力度条下拉蓄力，松手出杆";
+      : "拖动瞄准 · 右侧滚轮调角度 · 左侧拉杆蓄力，松手出杆";
   } else if (state){
     if (state.phase==="waiting") hint = "把链接和房间码发给朋友，他加入后你先开球";
     else if (state.phase==="finished") hint = state.winner===mySeat ? "你赢了这一局 🎉" : "这一局输了，再来一局扳回来";
@@ -1027,7 +1052,7 @@ function updateUI(){
     else if (placingMode()) hint = state.placeZone==="head"
       ? "开球：拖动母球在开球区选位置，点「放球」确认"
       : "自由球：拖动母球放到任意位置，点「放球」确认";
-    else if (myTurn()) hint = "轮到你：拖动瞄准，右侧力度条下拉蓄力，松手出杆";
+    else if (myTurn()) hint = "轮到你：右侧滚轮调角度，左侧拉杆蓄力，松手出杆";
     else hint = online[1-mySeat]
       ? "等待 " + names[1-mySeat] + " 击球，能看到他的球杆"
       : names[1-mySeat] + " 断线了，等他用同一房间码重新加入";
@@ -1057,9 +1082,9 @@ function updateUI(){
     shootBtn.disabled = !canShoot();
   }
   $("powerTrack").className = "powertrack" + (canAim() ? "" : " disabled");
+  $("angleTrack").className = "angletrack" + (canAim() && !placingMode() ? "" : " disabled");
   $("spinBtn").disabled = !canAim();
-  $("fineL").disabled = !canAim() || placingMode();
-  $("fineR").disabled = !canAim() || placingMode();
+  updateAngleUI();
 
   var resignBtn = $("resignBtn");
   if (mode==="practice"){
@@ -1084,6 +1109,13 @@ function setPower(p, sync){
   $("powerVal").textContent = power + "%";
   $("powerTrack").setAttribute("aria-valuenow", String(power));
   if (sync !== false){ scheduleAimSync(); render(); }
+}
+var angleTickOffset = 0;
+function updateAngleUI(){
+  var deg = Math.round(((angle * 180 / Math.PI) % 360 + 360) % 360);
+  $("angleVal").textContent = deg + "°";
+  $("angleTrack").setAttribute("aria-valuenow", String(deg));
+  $("angleTicks").style.transform = "translateY(" + (angleTickOffset % 14) + "px)";
 }
 function updateSpinUI(){
   $("spinDot").style.left = (8 + spin.x*7) + "px";
@@ -1416,7 +1448,7 @@ function startPractice(fromWaiting){
   mode = "practice";
   practiceFromWaiting = !!fromWaiting;
   practice = { balls:rackBalls(), shots:0,
-    message:"开球！拖动瞄准，右侧力度条下拉蓄力、松手出杆",
+    message:"开球！右侧滚轮调角度，左侧拉杆蓄力、松手出杆",
     placingPos:null, placed:false };
   angle = 0; setPower(80, false); spin = {x:0,y:0}; updateSpinUI();
   showScreen("game");
@@ -1500,7 +1532,7 @@ canvas.addEventListener("pointermove", function(e){
     if (e.pointerType === "mouse" && e.buttons === 0 && !placingMode()){
       var cp = cuePos();
       angle = Math.atan2(p.y-cp.y, p.x-cp.x);
-      render(); scheduleAimSync();
+      updateAngleUI(); render(); scheduleAimSync();
     }
     return;
   }
@@ -1510,28 +1542,42 @@ canvas.addEventListener("pointermove", function(e){
     var cp2 = cuePos();
     var now = Math.atan2(p.y-cp2.y, p.x-cp2.x);
     angle = drag.startAngle + normAngle(now - drag.startPointer);
-    render(); scheduleAimSync();
+    updateAngleUI(); render(); scheduleAimSync();
   }
 });
 function endDrag(){ drag = null; }
 canvas.addEventListener("pointerup", endDrag);
 canvas.addEventListener("pointercancel", endDrag);
 
-/* fine aim hold buttons */
-function holdButton(el, step){
-  var delay = 0, interval = 0;
-  function stop(){ window.clearTimeout(delay); window.clearInterval(interval); }
-  el.addEventListener("pointerdown", function(e){
-    e.preventDefault();
-    step();
-    delay = window.setTimeout(function(){ interval = window.setInterval(step, 55); }, 340);
-  });
-  el.addEventListener("pointerup", stop);
-  el.addEventListener("pointerleave", stop);
-  el.addEventListener("pointercancel", stop);
+/* right-side angle roller: drag / scroll up-down to rotate the aim */
+function rollAngle(deltaPx){
+  if (!canAim() || placingMode()) return;
+  angle += deltaPx * 0.0016;
+  angleTickOffset += deltaPx;
+  updateAngleUI(); render(); scheduleAimSync();
 }
-holdButton($("fineL"), function(){ if (canAim() && !placingMode()){ angle -= 0.0026; render(); scheduleAimSync(); } });
-holdButton($("fineR"), function(){ if (canAim() && !placingMode()){ angle += 0.0026; render(); scheduleAimSync(); } });
+var angleDrag = null;
+var angleTrack = $("angleTrack");
+angleTrack.addEventListener("pointerdown", function(e){
+  ensureAudio();
+  if (!canAim() || placingMode()) return;
+  angleTrack.setPointerCapture(e.pointerId);
+  angleDrag = { x:e.clientX, y:e.clientY };
+  e.preventDefault();
+});
+angleTrack.addEventListener("pointermove", function(e){
+  if (!angleDrag) return;
+  var d = rotated() ? -(e.clientX - angleDrag.x) : (e.clientY - angleDrag.y);
+  angleDrag = { x:e.clientX, y:e.clientY };
+  if (d) rollAngle(d);
+});
+function endAngleDrag(){ angleDrag = null; }
+angleTrack.addEventListener("pointerup", endAngleDrag);
+angleTrack.addEventListener("pointercancel", endAngleDrag);
+angleTrack.addEventListener("wheel", function(e){
+  e.preventDefault();
+  rollAngle(Math.max(-60, Math.min(60, e.deltaY)) * 0.35);
+}, { passive:false });
 
 /* ================= input: vertical power bar ================= */
 var powerDrag = null;
